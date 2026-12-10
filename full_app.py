@@ -66,7 +66,8 @@ def adjust_lightness(r, g, b, delta):
     b = max(0, min(255, b + delta))
     return f"#{r:02X}{g:02X}{b:02X}"
 
-def apply_theme(bg: str):
+
+  def apply_theme(bg: str):
     r, g, b = hex_to_rgb(bg)
     lum = 0.299*r + 0.587*g + 0.114*b
     fg = "#111111" if lum > 150 else "#f7f7f7"
@@ -120,15 +121,19 @@ def apply_theme(bg: str):
         padding: 0;
     }}
     [data-testid="stTabs"] button[role="tab"] {{
-        background-color: {bg} !important;
+        background-color: transparent !important;
         color: {fg} !important;
+        border: none !important;
     }}
     [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{
-        background-color: {bg} !important;
+        background-color: transparent !important;
         color: {fg} !important;
+        border: none !important;
     }}
 
-    div[data-baseweb="tab-highlight"] {{
+    /* 新版 tab 下划线，优先匹配 */
+    [role="tablist"] + div,
+    div[class*="tab-highlight"] {{
         background-color: {tab_indicator_color} !important;
         height: 3px !important;
         border-radius: 2px !important;
@@ -152,6 +157,7 @@ def apply_theme(bg: str):
     }}
     </style>
     """, unsafe_allow_html=True)
+
 
 # ===================== 工具函数 =====================
 def add_event(evt_type, payload:dict):
