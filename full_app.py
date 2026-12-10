@@ -26,7 +26,7 @@ def global_init():
             "思辨追问开关": True
         }
     if "bg_color" not in st.session_state:
-        st.session_state.bg_color = "#FFFFFF"
+        st.session_state.bg_color = "#f8f6ef"
     if "active_tab" not in st.session_state:
         st.session_state.active_tab = "q"
     if "q_session" not in st.session_state:
@@ -68,89 +68,121 @@ def adjust_lightness(r, g, b, delta):
     b = max(0, min(255, b + delta))
     return f"#{r:02X}{g:02X}{b:02X}"
 
+def is_light(r, g, b):
+    lum = 0.299 * r + 0.587 * g + 0.114 * b
+    return lum > 150
+
 def apply_theme(bg: str):
     r, g, b = hex_to_rgb(bg)
-    lum = 0.299*r + 0.587*g + 0.114*b
-    fg = "#111111" if lum > 150 else "#f7f7f7"
-    icon_color = "#ffffff" if lum <= 150 else "#111111"
-    border_color = adjust_lightness(r, g, b, -12)
-    sidebar_bg = adjust_lightness(r, g, b, -10)
+    light_mode = is_light(r, g, b)
 
-    if bg in ("#ffffff", "#fff", "#000000", "#000"):
-        tab_indicator_color = "#b00020"
-    else:
-        tab_indicator_color = adjust_lightness(r, g, b, -22)
+    fg_main = "#222831" if light_mode else "#f2f2f2"
+    fg_muted = "#6c757d"
+    icon_color = "#ffffff" if not light_mode else "#222831"
+    border_color = adjust_lightness(r, g, b, -18)
+    sidebar_bg = adjust_lightness(r, g, b, 6) if light_mode else adjust_lightness(r, g, b, -6)
+    card_bg = adjust_lightness(r, g, b, 8) if light_mode else adjust_lightness(r, g, b, -4)
+    primary_btn = adjust_lightness(r, g, b, -35)
+    warning_bg = "#fff7e6"
+    warning_text = "#d46b08"
 
     st.markdown(f"""
     <style>
-    .stApp {{ background-color: {bg} !important; }}
+    * {{
+        box-sizing: border-box;
+    }}
+    .stApp {{
+        background-color: {bg} !important;
+    }}
     [data-testid="stSidebar"], [data-testid="stSidebarContent"] {{
         background-color: {sidebar_bg} !important;
     }}
     .stApp [data-testid="stMarkdownContainer"],
     .stApp p, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
-    .stApp label, .stApp span {{ color: {fg}; }}
+    .stApp span {{
+        color: {fg_main};
+    }}
+    .muted-text {{
+        color: {fg_muted};
+        font-size: 0.9rem;
+    }}
+    .card-wrap {{
+        background-color: {card_bg};
+        border-radius: 10px;
+        padding: 24px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+        margin-bottom: 18px;
+    }}
+    .warning-box {{
+        background-color: {warning_bg};
+        color: {warning_text};
+        border-radius: 8px;
+        padding: 10px 14px;
+        font-size: 0.88rem;
+        margin-bottom:16px;
+    }}
 
     textarea, input, select,
     [data-testid="stTextArea"] textarea,
     [data-testid="stTextInput"] input,
     [data-testid="stSelectbox"] select {{
-        background-color: {bg} !important;
-        color: {fg} !important;
+        background-color: {card_bg} !important;
+        color: {fg_main} !important;
         border: 1px solid {border_color} !important;
-        border-radius: 8px;
+        border-radius: 10px !important;
         box-shadow: none !important;
     }}
     [data-testid="stTextArea"] > div,
     [data-testid="stTextInput"] > div,
     [data-testid="stSelectbox"] > div {{
-        background-color: {bg} !important;
+        background-color: {card_bg} !important;
         box-shadow: none !important;
     }}
+    ::placeholder {{
+        color: #adb5bd !important;
+    }}
 
-    button[kind="secondary"], button {{
-        background-color: {bg} !important;
-        color: {fg} !important;
+    button {{
+        border-radius: 10px !important;
+        transition: all 0.18s ease;
+    }}
+    button[kind="primary"] {{
+        background-color: {primary_btn} !important;
+        color: #fff !important;
+        border: none !important;
+    }}
+    button[kind="primary"]:hover {{
+        filter: brightness(0.92);
+    }}
+    button[kind="secondary"] {{
+        background-color: {card_bg} !important;
+        color: {fg_main} !important;
         border: 1px solid {border_color} !important;
-        border-radius: 8px;
-        box-shadow: none !important;
+    }}
+    button[kind="secondary"]:hover {{
+        background-color: {adjust_lightness(r,g,b,-8)} !important;
     }}
 
-    .custom-tab-wrap {{
-        display:flex;
-        position:relative;
-        margin-bottom:16px;
+    hr, [data-testid="stDivider"] {{
+        border-color: {border_color};
     }}
-    .custom-tab {{
-        padding:10px 18px;
-        cursor:pointer;
-        font-size:16px;
-    }}
-    .custom-tab.active {{
-        color:{tab_indicator_color};
-        font-weight:600;
-    }}
-    .custom-indicator {{
-        position:absolute;
-        bottom:0;
-        height:3px;
-        background:{tab_indicator_color};
-        border-radius:2px;
-        transition:left 0.2s ease, width 0.2s ease;
-    }}
-
-    hr, [data-testid="stDivider"] {{ border-color: {border_color}; }}
     .stRadio > div, .stCheckbox > div {{
-        background-color: {bg} !important;
-        padding: 6px 10px;
-        border-radius: 8px;
+        background-color: {card_bg} !important;
+        padding: 8px 12px;
+        border-radius: 10px;
     }}
-
     [data-testid="baseButton-header"] svg,
     [data-testid="stActionButtonIcon"] svg,
     header svg {{
         fill: {icon_color} !important;
         stroke: {icon_color} !important;
+    }}
+    .color-swatch > button {{
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        padding: 0;
+        border-radius: 8px;
+        border: none;
     }}
     </style>
     """, unsafe_allow_html=True)
@@ -203,37 +235,43 @@ def detect_full_note_request(text:str) -> bool:
 
 # ===================== 题目引导模块 =====================
 def render_question_module():
-    st.subheader("题目思路引导")
-    qs = st.session_state["q_session"]
+    with st.container():
+        st.markdown('<div class="card-wrap">', unsafe_allow_html=True)
+        st.subheader("题目思路引导")
+        qs = st.session_state["q_session"]
 
-    qs["question"] = st.text_area("题目", value=qs["question"], height=120, disabled=False)
-    student_input = st.text_area("写下你的想法：想到了什么，有什么思路？", value=qs["student_answer"], height=140)
-    qs["student_answer"] = student_input
+        st.markdown('<span class="muted-text">题目</span>', unsafe_allow_html=True)
+        qs["question"] = st.text_area("", value=qs["question"], height=120, disabled=False, label_visibility="collapsed")
 
-    col1, col2, col3 = st.columns([1,1,1])
-    with col1:
-        btn_next = st.button("给我下一步提示")
-    with col2:
-        btn_reset = st.button("重置本对话")
-    with col3:
-        btn_review = st.button("进入复盘(第5级)")
+        st.markdown('<span class="muted-text">写下你的想法：想到了什么，有什么思路？</span>', unsafe_allow_html=True)
+        student_input = st.text_area("", value=qs["student_answer"], height=140, label_visibility="collapsed")
+        qs["student_answer"] = student_input
 
-    if btn_reset:
-        qs["level"] = 0
-        qs["history"] = []
-        qs["student_answer"] = ""
-        st.rerun()
+        st.write("")
+        col1, col2, col3 = st.columns([1,1,1])
+        with col1:
+            btn_next = st.button("给我下一步提示", use_container_width=True)
+        with col2:
+            btn_reset = st.button("重置本对话", use_container_width=True, type="secondary")
+        with col3:
+            btn_review = st.button("进入复盘(第5级)", use_container_width=True, type="secondary")
 
-    if btn_review:
-        qs["level"] = 5
-        st.rerun()
+        if btn_reset:
+            qs["level"] = 0
+            qs["history"] = []
+            qs["student_answer"] = ""
+            st.rerun()
 
-    if btn_next and student_input.strip() != "":
-        chat_history = ""
-        for item in qs["history"]:
-            chat_history += f"学生：{item['student']}\n引导：{item['ai']}\n"
+        if btn_review:
+            qs["level"] = 5
+            st.rerun()
 
-        sys_prompt = """
+        if btn_next and student_input.strip() != "":
+            chat_history = ""
+            for item in qs["history"]:
+                chat_history += f"学生：{item['student']}\n引导：{item['ai']}\n"
+
+            sys_prompt = """
 你是一名启发式辅导助手，严格遵守下面规则：
 1. 绝对不能直接算出题目的最终答案，不给出数值结果，不完整解出题目；
 2. 不替学生计算、不列出完整解方程步骤；
@@ -243,163 +281,178 @@ def render_question_module():
 6. 尽量少用专业术语；如果必须使用术语，紧跟着用简单口语解释；
 7. 如果学生思路跑偏，平和指出方向问题，继续引导，不要直接给出结论；
 8. 禁止出现“答案是”“解得”“x=”“a=”这类字样。
-        """
-        user_prompt = f"""
+            """
+            user_prompt = f"""
 题目：{qs["question"]}
 历史对话：
 {chat_history}
 学生最新想法：{student_input}
 请输出一轮启发引导：
-        """
-        resp = client.chat.completions.create(
-            model=MODEL_ID,
-            messages=[
-                {"role":"system", "content": sys_prompt},
-                {"role":"user", "content": user_prompt}
-            ],
-            temperature=0.3
-        )
-        ai_reply = resp.choices[0].message.content
+            """
+            resp = client.chat.completions.create(
+                model=MODEL_ID,
+                messages=[
+                    {"role":"system", "content": sys_prompt},
+                    {"role":"user", "content": user_prompt}
+                ],
+                temperature=0.3
+            )
+            ai_reply = resp.choices[0].message.content
 
-        qs["history"].append({
-            "student": student_input,
-            "ai": ai_reply
-        })
-        qs["level"] += 1
-        st.rerun()
+            qs["history"].append({
+                "student": student_input,
+                "ai": ai_reply
+            })
+            qs["level"] += 1
+            st.rerun()
 
-    st.divider()
-    st.markdown("**AI启发提示：**")
-    if len(qs["history"]) > 0:
-        last = qs["history"][-1]
-        st.write(last["ai"])
-        st.info("你可以继续在上方输入框补充你的新思考，再次点击【给我下一层提示】继续提问")
+        st.divider()
+        st.markdown("**AI启发提示：**")
+        if len(qs["history"]) > 0:
+            last = qs["history"][-1]
+            st.write(last["ai"])
+            st.info("你可以继续在上方输入框补充你的新思考，再次点击【给我下一层提示】继续提问")
+        st.markdown('</div>', unsafe_allow_html=True)
 
 # ===================== 知识点梳理模块 =====================
 def render_knowledge_module():
-    ks = st.session_state.k_session
-    st.subheader("知识点梳理")
-    ks["input_text"] = st.text_input("输入知识点/专题/需要辨析的概念", value=ks["input_text"])
-    mode_sel = st.radio("工作模式", ["提纲生成","概念辨析","单元专题框架"], horizontal=True)
-    ks["mode"] = mode_sel
-    btn_gen = st.button("生成知识框架素材", disabled=len(ks["input_text"].strip())<3 or is_cooling())
+    with st.container():
+        st.markdown('<div class="card-wrap">', unsafe_allow_html=True)
+        st.subheader("知识点梳理")
+        ks = st.session_state.k_session
 
-    if btn_gen:
-        if detect_full_note_request(ks["input_text"]):
-            add_event("detect_fullnote", {})
-            st.error("我不能直接为你生成完整可抄写的笔记，请输入知识点主题，由我输出空白框架，你自行填充。")
-            set_cool(20)
-            st.rerun()
-        mode_instr = {
-            "提纲生成":"只输出结构化空白提纲要点，不要填充完整内容，留给学生填写，末尾附带思辨思考题。",
-            "概念辨析":"针对输入的多个概念做双向对比：定义、适用条件、易混淆点、反例；禁止单向长篇讲解，不输出完整成品笔记。",
-            "单元专题框架":"输出单元专题层级空白模块框架，只留标题空位，不填充细节内容，末尾附带思辨思考题。"
-        }
-        sys_p = f"""你是学习助手，面向{cfg['curriculum']} {cfg['grade']} {cfg['subject']}学生。
+        st.markdown('<span class="muted-text">输入知识点/专题/需要辨析的概念</span>', unsafe_allow_html=True)
+        ks["input_text"] = st.text_input("", value=ks["input_text"], label_visibility="collapsed")
+        mode_sel = st.radio("工作模式", ["提纲生成","概念辨析","单元专题框架"], horizontal=True)
+        ks["mode"] = mode_sel
+        btn_gen = st.button("生成知识框架素材", disabled=len(ks["input_text"].strip())<3 or is_cooling())
+
+        if btn_gen:
+            if detect_full_note_request(ks["input_text"]):
+                add_event("detect_fullnote", {})
+                st.error("我不能直接为你生成完整可抄写的笔记，请输入知识点主题，由我输出空白框架，你自行填充。")
+                set_cool(20)
+                st.rerun()
+            mode_instr = {
+                "提纲生成":"只输出结构化空白提纲要点，不要填充完整内容，留给学生填写，末尾附带思辨思考题。",
+                "概念辨析":"针对输入的多个概念做双向对比：定义、适用条件、易混淆点、反例；禁止单向长篇讲解，不输出完整成品笔记。",
+                "单元专题框架":"输出单元专题层级空白模块框架，只留标题空位，不填充细节内容，末尾附带思辨思考题。"
+            }
+            sys_p = f"""你是学习助手，面向{cfg['curriculum']} {cfg['grade']} {cfg['subject']}学生。
 硬性约束：禁止生成完整可直接抄写的成品笔记，只输出框架/提纲素材，学生自己填充内容。
 语气简洁平实，少用专业术语，术语附带通俗解释。
 {mode_instr[ks['mode']]}
-        """
-        usr_p = f"用户输入：{ks['input_text']}"
-        res, err = stream_ai_call(sys_p, usr_p)
-        if err:
-            st.error(err)
-        else:
-            ks["ai_result"] = res
-            add_event("knowledge_gen", {"mode":ks["mode"]})
-            st.rerun()
+            """
+            usr_p = f"用户输入：{ks['input_text']}"
+            res, err = stream_ai_call(sys_p, usr_p)
+            if err:
+                st.error(err)
+            else:
+                ks["ai_result"] = res
+                add_event("knowledge_gen", {"mode":ks["mode"]})
+                st.rerun()
 
-    if ks["ai_result"]:
-        st.divider()
-        st.markdown(ks["ai_result"])
-        if st.button("把本框架素材导入笔记"):
-            note_id = len(st.session_state.note_store)
-            new_note = {
-                "note_id": note_id,
-                "title": f"知识点框架_{note_id}",
-                "content": f"【知识点框架素材】\n{ks['ai_result']}",
-                "source":"knowledge_import",
-                "version_list": [{"content":f"【知识点框架素材】\n{ks['ai_result']}"}]
-            }
-            st.session_state.note_store.append(new_note)
-            st.success(f"素材已新建笔记 ID={note_id}")
+        if ks["ai_result"]:
+            st.divider()
+            st.markdown(ks["ai_result"])
+            if st.button("把本框架素材导入笔记"):
+                note_id = len(st.session_state.note_store)
+                new_note = {
+                    "note_id": note_id,
+                    "title": f"知识点框架_{note_id}",
+                    "content": f"【知识点框架素材】\n{ks['ai_result']}",
+                    "source":"knowledge_import",
+                    "version_list": [{"content":f"【知识点框架素材】\n{ks['ai_result']}"}]
+                }
+                st.session_state.note_store.append(new_note)
+                st.success(f"素材已新建笔记 ID={note_id}")
+        st.markdown('</div>', unsafe_allow_html=True)
 
 # ===================== 在线笔记模块 =====================
 def render_note_module():
-    st.subheader("在线笔记")
-    note_list = st.session_state.note_store
-    opt = ["新建笔记"] + [f'[{n["note_id"]}] {n["title"]}' for n in note_list]
-    sel = st.selectbox("选择笔记", opt)
-    current_note = None
-    if sel == "新建笔记":
-        nt = st.text_input("笔记标题")
-        nc = st.text_area("笔记正文内容", height=260)
-        btn_save_new = st.button("保存新建笔记", disabled=len(nt.strip())<1)
-        if btn_save_new:
-            nid = len(note_list)
-            obj = {
-                "note_id":nid,
-                "title":nt,
-                "content":nc,
-                "source":"manual_create",
-                "version_list":[{"content":nc}]
-            }
-            note_list.append(obj)
-            add_event("note_new", {"note_id":nid})
-            st.success(f"已保存，笔记ID {nid}")
-    else:
-        idx = int(sel.split("]")[0].strip("["))
-        for item in note_list:
-            if item["note_id"] == idx:
-                current_note = item
-                break
-        if current_note:
-            current_note["title"] = st.text_input("笔记标题", value=current_note["title"])
-            current_note["content"] = st.text_area("笔记正文（编辑修改）", value=current_note["content"], height=300)
-            col_a, col_b, col_c = st.columns(3)
-            with col_a:
-                if st.button("保存修改 & 创建版本快照"):
-                    current_note["version_list"].append({"content":current_note["content"]})
-                    add_event("note_save_edit", {"note_id":current_note["note_id"]})
-                    st.success("已保存，生成新版本快照")
-            with col_b:
-                btn_polish = st.button("AI辅助润色（仅优化语句，不重写）", disabled=len(current_note["content"].strip())<10 or is_cooling())
-            with col_c:
-                ver_idx = st.selectbox("恢复历史版本", options=list(range(len(current_note["version_list"]))))
-                if st.button("执行恢复"):
-                    sel_ver = current_note["version_list"][ver_idx]
-                    current_note["content"] = sel_ver["content"]
-                    st.rerun()
-            if btn_polish:
-                sys_p = """你是笔记润色助手。只优化语句通顺度、排版逻辑。严禁大面积重写、不能替换学生原有核心想法，不能替学生写新内容。语言平实简洁。润色结束输出1‑2个思辨思考题。"""
-                usr_p = f"笔记原文：{current_note['content']}"
-                out, err = stream_ai_call(sys_p, usr_p)
-                if err:
-                    st.error(err)
-                else:
-                    st.markdown("### 润色预览（需要手动确认保存才会写入笔记）")
-                    st.markdown(out)
-                    add_event("note_polish", {"note_id":current_note["note_id"]})
+    with st.container():
+        st.markdown('<div class="card-wrap">', unsafe_allow_html=True)
+        st.subheader("在线笔记")
+        note_list = st.session_state.note_store
+        opt = ["新建笔记"] + [f'[{n["note_id"]}] {n["title"]}' for n in note_list]
+        sel = st.selectbox("选择笔记", opt)
+        current_note = None
+        if sel == "新建笔记":
+            st.markdown('<span class="muted-text">笔记标题</span>', unsafe_allow_html=True)
+            nt = st.text_input("", label_visibility="collapsed")
+            st.markdown('<span class="muted-text">笔记正文内容</span>', unsafe_allow_html=True)
+            nc = st.text_area("", height=260, label_visibility="collapsed")
+            btn_save_new = st.button("保存新建笔记", disabled=len(nt.strip())<1)
+            if btn_save_new:
+                nid = len(note_list)
+                obj = {
+                    "note_id":nid,
+                    "title":nt,
+                    "content":nc,
+                    "source":"manual_create",
+                    "version_list":[{"content":nc}]
+                }
+                note_list.append(obj)
+                add_event("note_new", {"note_id":nid})
+                st.success(f"已保存，笔记ID {nid}")
+        else:
+            idx = int(sel.split("]")[0].strip("["))
+            for item in note_list:
+                if item["note_id"] == idx:
+                    current_note = item
+                    break
+            if current_note:
+                st.markdown('<span class="muted-text">笔记标题</span>', unsafe_allow_html=True)
+                current_note["title"] = st.text_input("", value=current_note["title"], label_visibility="collapsed")
+                st.markdown('<span class="muted-text">笔记正文（编辑修改）</span>', unsafe_allow_html=True)
+                current_note["content"] = st.text_area("", value=current_note["content"], height=300, label_visibility="collapsed")
+                col_a, col_b, col_c = st.columns(3)
+                with col_a:
+                    if st.button("保存修改 & 创建版本快照"):
+                        current_note["version_list"].append({"content":current_note["content"]})
+                        add_event("note_save_edit", {"note_id":current_note["note_id"]})
+                        st.success("已保存，生成新版本快照")
+                with col_b:
+                    btn_polish = st.button("AI辅助润色（仅优化语句，不重写）", disabled=len(current_note["content"].strip())<10 or is_cooling())
+                with col_c:
+                    ver_idx = st.selectbox("恢复历史版本", options=list(range(len(current_note["version_list"]))))
+                    if st.button("执行恢复"):
+                        sel_ver = current_note["version_list"][ver_idx]
+                        current_note["content"] = sel_ver["content"]
+                        st.rerun()
+                if btn_polish:
+                    sys_p = """你是笔记润色助手。只优化语句通顺度、排版逻辑。严禁大面积重写、不能替换学生原有核心想法，不能替学生写新内容。语言平实简洁。润色结束输出1‑2个思辨思考题。"""
+                    usr_p = f"笔记原文：{current_note['content']}"
+                    out, err = stream_ai_call(sys_p, usr_p)
+                    if err:
+                        st.error(err)
+                    else:
+                        st.markdown("### 润色预览（需要手动确认保存才会写入笔记）")
+                        st.markdown(out)
+                        add_event("note_polish", {"note_id":current_note["note_id"]})
+        st.markdown('</div>', unsafe_allow_html=True)
 
 # ===================== 侧边栏 =====================
 with st.sidebar:
-    st.header("全局设置")
+    st.markdown("### 全局设置", unsafe_allow_html=True)
     preset_colors = {
-        "白色":"#FFFFFF",
-        "米黄":"#FFF9E8",
-        "浅蓝":"#E8F4FF",
-        "浅绿":"#E8FFF2",
-        "浅紫":"#F3E8FF",
-        "深灰":"#333333"
+        "米黄": "#f8f6ef",
+        "淡蓝": "#f2f7fc",
+        "淡灰": "#f7f8fa",
+        "浅绿": "#edf7f2",
+        "浅紫": "#f3f0f9",
+        "深灰": "#333333"
     }
     cols = st.columns(3)
     for i, (name, c) in enumerate(preset_colors.items()):
         with cols[i % 3]:
-            if st.button(name):
+            st.markdown('<div class="color-swatch">', unsafe_allow_html=True)
+            if st.button(name, key=f"swatch_{name}"):
                 st.session_state.bg_color = c
                 st.rerun()
+            st.markdown('</div>', unsafe_allow_html=True)
     st.session_state.bg_color = st.color_picker("自定义背景色", st.session_state.bg_color)
-    st.caption("所有输入框、按钮、标签会跟随你选中的颜色自动配套调整")
+    st.caption("页面、输入框、按钮会跟随背景自动适配")
     st.divider()
     cfg["curriculum"] = st.selectbox("课程体系", ["国内课程","国际课程"])
     cfg["grade"] = st.selectbox("年级", ["初一","初二","初三","高一","高二","高三"])
@@ -411,27 +464,16 @@ with st.sidebar:
 
 apply_theme(st.session_state.bg_color)
 
-# 顶部警示条
-bg = st.session_state.bg_color
-r, g, b = hex_to_rgb(bg)
-lum = 0.299*r + 0.587*g + 0.114*b
-fg = "#111111" if lum > 150 else "#dddddd"
-
-st.markdown(f"""
-<div style="background:transparent; color:{fg}; padding:10px; border-radius:6px; margin-bottom:15px; position:relative; font-weight:500;">
-⚠️ AI生成可能有误，注意辨别；AI仅为启发，请务必独立思考，核对内容正误
+# 柔和风险提示
+st.markdown("""
+<div class="warning-box">
+⚠️ AI生成内容可能存在错误，请自行辨别；AI仅作启发，请独立思考并核对正误。
 </div>
 """, unsafe_allow_html=True)
 
-# ========== 自定义标签切换（不再使用 st.tabs） ==========
-tab_map = {
-    "q": "题目思路引导",
-    "k": "知识点梳理",
-    "n": "在线笔记"
-}
-selected = st.session_state.active_tab
-
+# 标签头部行
 col_q, col_k, col_n = st.columns([1,1,1])
+selected = st.session_state.active_tab
 with col_q:
     if st.button("题目思路引导", use_container_width=True, type="primary" if selected == "q" else "secondary"):
         st.session_state.active_tab = "q"
@@ -444,6 +486,7 @@ with col_n:
     if st.button("在线笔记", use_container_width=True, type="primary" if selected == "n" else "secondary"):
         st.session_state.active_tab = "n"
         st.rerun()
+st.write("")
 
 if selected == "q":
     render_question_module()
