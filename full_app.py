@@ -65,7 +65,7 @@ def adjust_lightness(r, g, b, delta):
     g = max(0, min(255, g + delta))
     b = max(0, min(255, b + delta))
     return f"#{r:02X}{g:02X}{b:02X}"
-
+    
 def apply_theme(bg: str):
     r, g, b = hex_to_rgb(bg)
     lum = 0.299*r + 0.587*g + 0.114*b
@@ -130,13 +130,12 @@ def apply_theme(bg: str):
         border: none !important;
     }}
 
-    /* tab 下划线 */
-    [role="tablist"] + div,
-    div[class*="tab-highlight"],
-    div[data-baseweb="tab-highlight"] {{
+    /* 修复新版 baseweb tab 高亮错位 */
+    [data-baseweb="tab-highlight"] {{
         background-color: {tab_indicator_color} !important;
         height: 3px !important;
         border-radius: 2px !important;
+        transform: none !important;
         transition: none !important;
     }}
 
@@ -157,8 +156,6 @@ def apply_theme(bg: str):
     }}
     </style>
     """, unsafe_allow_html=True)
-
-
 # ===================== 工具函数 =====================
 def add_event(evt_type, payload:dict):
     log_item = {
