@@ -10,7 +10,6 @@ BASE_URL = st.secrets["BASE_URL"]
 
 st.set_page_config(page_title="启发式AI学习助手", layout="wide")
 
-# 移动端适配
 st.markdown("""
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 """, unsafe_allow_html=True)
@@ -56,45 +55,93 @@ global_init()
 cfg = st.session_state.cfg
 client = OpenAI(api_key=ARK_API_KEY, base_url=BASE_URL)
 
-# ===================== 主题样式 =====================
+# ===================== 颜色计算 =====================
 def hex_to_rgb(h):
     h = h.lstrip("#")
     return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
 
+def adjust_lightness(r, g, b, delta):
+    # 简单调亮/调暗
+    r = max(0, min(255, r + delta))
+    g = max(0, min(255, g + delta))
+    b = max(0, min(255, b + delta))
+    return f"#{r:02X}{g:02X}{b:02X}"
+
 def apply_theme(bg: str):
     r, g, b = hex_to_rgb(bg)
     lum = 0.299*r + 0.587*g + 0.114*b
-    fg = "#1a1a1a" if lum > 150 else "#f1f1f1"
-    input_bg = "#ffffff" if lum > 150 else "#2b2b2b"
-    input_text = "#111111" if lum > 150 else "#eeeeee"
+    # 文字：亮底色深色字，暗底色浅色字
+    fg = "#111111" if lum > 150 else "#f7f7f7"
+    # 输入框：比背景稍微亮一点
+    input_bg = adjust_lightness(r, g, b, 12)
+    # 边框：比背景暗一点
+    border_color = adjust_lightness(r, g, b, -35)
+    # 按钮：比背景暗一点
+    btn_bg = adjust_lightness(r, g, b, -25)
+    btn_text = "#111111" if lum > 180 else "#ffffff"
+    # 侧边栏：比背景暗
+    sidebar_bg = adjust_lightness(r, g, b, -22)
 
     st.markdown(f"""
     <style>
-    .stApp {{ background-color: {bg}; }}
+    .stApp {{ background-color: {bg} !important; }}
+    [data-testid="stSidebar"], [data-testid="stSidebarContent"] {{
+        background-color: {sidebar_bg} !important;
+    }}
     .stApp [data-testid="stMarkdownContainer"],
     .stApp p, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
     .stApp label, .stApp span {{ color: {fg}; }}
-    .stApp [data-testid="stCaptionContainer"] {{ color: {fg}; opacity:0.75; }}
 
-    /* 输入框、文本域、下拉框适配 */
+    /* 输入框、文本域、下拉整体跟随配色，消除白色 */
     textarea, input, select,
-    [data-testid="stTextArea"],
-    [data-testid="stTextInput"],
-    [data-testid="stSelectbox"] div {{
+    [data-testid="stTextArea"] textarea,
+    [data-testid="stTextInput"] input,
+    [data-testid="stSelectbox"] select {{
         background-color: {input_bg} !important;
-        color: {input_text} !important;
+        color: {fg} !important;
+        border: 1px solid {border_color} !important;
+        border-radius: 8px;
     }}
+    [data-testid="stTextArea"] > div,
+    [data-testid="stTextInput"] > div,
+    [data-testid="stSelectbox"] > div {{
+        background-color: {input_bg} !important;
+    }}
+
     /* 按钮 */
-    button[kind="secondary"] {{
-        background-color: {input_bg};
-        color: {input_text};
+    button[kind="secondary"], button {{
+        background-color: {btn_bg} !important;
+        color: {btn_text} !important;
+        border: 1px solid {border_color} !important;
+        border-radius: 8px;
     }}
-    /* 警告条固定可读性 */
+
+    /* tab标签 */
+    [data-testid="stTabs"] {{ background-color: {input_bg}; border-radius:10px; padding:4px; }}
+    [data-testid="stTabs"] button[role="tab"] {{
+        background-color: {input_bg} !important;
+        color: {fg} !important;
+        border: 1px solid {border_color} !important;
+    }}
+    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{
+        background-color: {btn_bg} !important;
+        color: {btn_text} !important;
+    }}
+
+    hr, [data-testid="stDivider"] {{ border-color: {border_color}; }}
+    .stRadio > div, .stCheckbox > div {{
+        background-color: {input_bg};
+        padding: 6px 10px;
+        border-radius: 8px;
+    }}
+    .stAlert {{
+        background-color: #fff2cc !important;
+    }}
     .stAlert div {{ color:#5c4300 !important; }}
     </style>
     """, unsafe_allow_html=True)
 
-# ===================== 全局工具函数 =====================
+# ===================== 工具函数 =====================
 def add_event(evt_type, payload:dict):
     log_item = {
         "ts": time.time(),
@@ -261,7 +308,6 @@ def render_knowledge_module():
                 "version_list": [{"content":f"【知识点框架素材】\n{ks['ai_result']}"}]
             }
             st.session_state.note_store.append(new_note)
-            add_event("k_import_note", {"note_id":note_id})
             st.success(f"素材已新建笔记 ID={note_id}")
 
 # ===================== 在线笔记模块 =====================
@@ -339,7 +385,7 @@ with st.sidebar:
                 st.session_state.bg_color = c
                 st.rerun()
     st.session_state.bg_color = st.color_picker("自定义背景色", st.session_state.bg_color)
-    st.caption("选浅色底更护眼；深色底会自动切换白色文字。")
+    st.caption("所有输入框、按钮、标签会跟随你选中的颜色自动配套调整")
     st.divider()
     cfg["curriculum"] = st.selectbox("课程体系", ["国内课程","国际课程"])
     cfg["grade"] = st.selectbox("年级", ["初一","初二","初三","高一","高二","高三"])
@@ -351,7 +397,7 @@ with st.sidebar:
 
 apply_theme(st.session_state.bg_color)
 
-# 顶部警示
+# 顶部警示条
 st.markdown("""
 <div style="background:#fff2cc; padding:10px; border-radius:6px; margin-bottom:15px;">
 <b>⚠️ AI生成可能有误，注意辨别；AI仅为启发，请务必独立思考，核对内容正误</b>
