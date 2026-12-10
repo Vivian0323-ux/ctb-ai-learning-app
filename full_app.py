@@ -130,11 +130,12 @@ def apply_theme(bg: str):
         border: 1px solid {border_color} !important;
     }}
 
-    [data-testid="stTabs"] [data-baseweb="tab-highlight"] {{
-        background-color: {tab_indicator_color} !important;
-        height: 3px !important;
-        border-radius: 2px;
-    }}
+    div[data-baseweb="tab-highlight"] {
+    background-color: {tab_indicator_color} !important;
+    height: 3px !important;
+    border-radius: 2px !important;
+    transition: none !important;
+}
 
     hr, [data-testid="stDivider"] {{ border-color: {border_color}; }}
     .stRadio > div, .stCheckbox > div {{
