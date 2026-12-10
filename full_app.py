@@ -239,9 +239,16 @@ def render_question_module():
         st.markdown('<div class="card-wrap">', unsafe_allow_html=True)
         st.subheader("题目思路引导")
         qs = st.session_state["q_session"]
+       st.markdown('<span class="muted-text">题目</span>', unsafe_allow_html=True)
 
-        st.markdown('<span class="muted-text">题目</span>', unsafe_allow_html=True)
-        qs["question"] = st.text_area("", value=qs["question"], height=120, disabled=False, label_visibility="collapsed")
+# ========= 在这里插入文件上传 =========
+uploaded_file = st.file_uploader("导入题目文本文件", type=["txt","md"])
+if uploaded_file is not None:
+    file_content = uploaded_file.read().decode("utf-8")
+    qs["question"] = file_content
+# ======================================
+
+qs["question"] = st.text_area("", value=qs["question"], height=120, disabled=False, label_visibility="collapsed")
 
         st.markdown('<span class="muted-text">写下你的想法：想到了什么，有什么思路？</span>', unsafe_allow_html=True)
         student_input = st.text_area("", value=qs["student_answer"], height=140, label_visibility="collapsed")
