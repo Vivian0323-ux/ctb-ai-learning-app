@@ -401,9 +401,14 @@ with st.sidebar:
 apply_theme(st.session_state.bg_color)
 
 # 顶部警示条
-st.markdown("""
-<div style="background:#fff2cc; padding:10px; border-radius:6px; margin-bottom:15px; position:relative;">
-<b style="color:#5c4300;">⚠️ AI生成可能有误，注意辨别；AI仅为启发，请务必独立思考，核对内容正误</b>
+bg = st.session_state.bg_color
+r, g, b = hex_to_rgb(bg)
+lum = 0.299*r + 0.587*g + 0.114*b
+fg = "#111111" if lum > 150 else "#dddddd"
+
+st.markdown(f"""
+<div style="background:transparent; color:{fg}; padding:10px; border-radius:6px; margin-bottom:15px; position:relative; font-weight:500;">
+⚠️ AI生成可能有误，注意辨别；AI仅为启发，请务必独立思考，核对内容正误
 </div>
 """, unsafe_allow_html=True)
 
