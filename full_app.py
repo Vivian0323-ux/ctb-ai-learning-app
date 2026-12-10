@@ -130,10 +130,16 @@ def apply_theme(bg: str):
         padding: 6px 10px;
         border-radius: 8px;
     }}
-    .stAlert {{
-        background-color: #fff2cc !important;
-    }}
-    .stAlert div {{ color:#5c4300 !important; }}
+    .stAlert,
+.stAlert > div,
+.stAlert [data-testid="stMarkdownContainer"],
+.stAlert [data-testid="stMarkdownContainer"] p,
+.stAlert [data-testid="stMarkdownContainer"] span,
+.stAlert [data-testid="stMarkdownContainer"] b,
+.stAlert [data-testid="stMarkdownContainer"] strong {{
+    background-color: #fff2cc !important;
+    color: #5c4300 !important;
+}}
     </style>
     """, unsafe_allow_html=True)
 
