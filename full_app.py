@@ -402,7 +402,7 @@ apply_theme(st.session_state.bg_color)
 # 顶部警示条
 st.markdown("""
 <div style="background:#fff2cc; padding:10px; border-radius:6px; margin-bottom:15px;">
-<b>⚠️ AI生成可能有误，注意辨别；AI仅为启发，请务必独立思考，核对内容正误</b>
+<b style="color:#5c4300 !important;">⚠️ AI生成可能有误，注意辨别；AI仅为启发，请务必独立思考，核对内容正误</b>
 </div>
 """, unsafe_allow_html=True)
 
