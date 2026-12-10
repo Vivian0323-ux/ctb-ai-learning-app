@@ -70,6 +70,7 @@ def apply_theme(bg: str):
     r, g, b = hex_to_rgb(bg)
     lum = 0.299*r + 0.587*g + 0.114*b
     fg = "#111111" if lum > 150 else "#f7f7f7"
+    icon_color = "#ffffff" if lum <= 150 else "#111111"
     border_color = adjust_lightness(r, g, b, -12)
     sidebar_bg = adjust_lightness(r, g, b, -10)
 
@@ -131,13 +132,14 @@ def apply_theme(bg: str):
         border-radius: 8px;
     }}
 
-    /* 顶部工具栏图标强制白色 */
-    header button svg,
-    header [data-testid="stActionButtonIcon"] svg,
-    .stApp header svg,
-    .stApp [data-testid="stToolbar"] svg {{
-        color: #ffffff !important;
-        fill: #ffffff !important;
+    /* 新版顶部工具栏按钮，覆盖 fill + stroke */
+    [data-testid="baseButton-header"] svg,
+    [data-testid="stActionButtonIcon"] svg,
+    header svg,
+    .stApp header svg {{
+        fill: {icon_color} !important;
+        stroke: {icon_color} !important;
+        color: {icon_color} !important;
     }}
     </style>
     """, unsafe_allow_html=True)
@@ -400,8 +402,8 @@ apply_theme(st.session_state.bg_color)
 
 # 顶部警示条
 st.markdown("""
-<div style="background:#fff2cc; padding:10px; border-radius:6px; margin-bottom:15px; z-index:9999; position:relative;">
-<b style="color:#5c4300 !important;">⚠️ AI生成可能有误，注意辨别；AI仅为启发，请务必独立思考，核对内容正误</b>
+<div style="background:#fff2cc; padding:10px; border-radius:6px; margin-bottom:15px; position:relative;">
+<b style="color:#5c4300;">⚠️ AI生成可能有误，注意辨别；AI仅为启发，请务必独立思考，核对内容正误</b>
 </div>
 """, unsafe_allow_html=True)
 
