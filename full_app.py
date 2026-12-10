@@ -15,6 +15,7 @@ st.markdown("""
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 """, unsafe_allow_html=True)
 
+
 # ===================== 全局初始化 =====================
 def global_init():
     if "cfg" not in st.session_state:
@@ -32,7 +33,7 @@ def global_init():
             "question": "",
             "student_answer": "",
             "history": [],
-            "level": 0,    # 0待输入，1‑4提示，5复盘
+            "level": 0,    # 0待输入，1-4提示，5复盘
             "last_ai": "",
             "ask_answer_cnt": 0,
             "level_history": [],
@@ -43,7 +44,7 @@ def global_init():
     if "k_session" not in st.session_state:
         st.session_state.k_session = {
             "input_text": "",
-            "mode": "提纲生成", # 提纲生成 / 概念辨析 / 单元专题框架
+            "mode": "提纲生成",  # 提纲生成 / 概念辨析 / 单元专题框架
             "ai_result": "",
             "last_source": ""
         }
@@ -53,13 +54,58 @@ def global_init():
     # 埋点内存日志（演示用，重启丢失）
     if "event_log" not in st.session_state:
         st.session_state.event_log = []
+    # 背景色默认值
+    if "bg_color" not in st.session_state:
+        st.session_state.bg_color = "#FFFFFF"
+
 
 global_init()
 cfg = st.session_state.cfg
 client = OpenAI(api_key=ARK_API_KEY, base_url=BASE_URL)
 
+
+# ===================== 主题：用户自选网页背景色 =====================
+BG_PRESETS = ["#FFFFFF", "#FAF7F0", "#EAF3FB", "#EAF7EE", "#F5EDF7", "#2B2B2B"]
+
+
+def hex_to_rgb(h: str):
+    h = h.lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def apply_theme(bg: str):
+    """按背景亮度自动切换文字颜色，保证可读性"""
+    r, g, b = hex_to_rgb(bg)
+    lum = 0.299 * r + 0.587 * g + 0.114 * b      # 感知亮度 0-255
+    fg = "#1A1A1A" if lum > 150 else "#F5F5F5"   # 正文颜色
+    sub = "#555555" if lum > 150 else "#BDBDBD"  # 次要文字颜色
+    st.markdown(f"""
+    <style>
+    .stApp {{ background-color: {bg} !important; }}
+
+    /* 正文、标题、列表、加粗统一跟随主题 */
+    .stApp [data-testid="stMarkdownContainer"],
+    .stApp [data-testid="stMarkdownContainer"] p,
+    .stApp [data-testid="stMarkdownContainer"] li,
+    .stApp [data-testid="stMarkdownContainer"] h1,
+    .stApp [data-testid="stMarkdownContainer"] h2,
+    .stApp [data-testid="stMarkdownContainer"] h3,
+    .stApp [data-testid="stMarkdownContainer"] h4,
+    .stApp [data-testid="stMarkdownContainer"] strong {{ color: {fg} !important; }}
+
+    .stApp [data-testid="stCaptionContainer"] {{ color: {sub} !important; }}
+
+    /* 提示条（info/success/error）本身是浅色底，文字固定深色，避免看不清 */
+    .stApp [data-testid="stAlert"] [data-testid="stMarkdownContainer"],
+    .stApp [data-testid="stAlert"] p {{ color: #1A1A1A !important; }}
+    </style>
+    """, unsafe_allow_html=True)
+
+
 # ===================== 全局工具函数 =====================
-def add_event(evt_type, payload:dict):
+def add_event(evt_type, payload: dict):
     """埋点日志记录"""
     log_item = {
         "ts": time.time(),
@@ -70,21 +116,25 @@ def add_event(evt_type, payload:dict):
     }
     st.session_state.event_log.append(log_item)
 
+
 def is_cooling() -> bool:
     now = time.time()
     return now < cfg["cool_until"]
 
+
 def set_cool(sec=60):
     cfg["cool_until"] = time.time() + sec
 
-def stream_ai_call(sys_prompt:str, user_prompt:str, temperature=0.4):
+
+def stream_ai_call(sys_prompt: str, user_prompt: str, temperature=0.4):
     """统一流式大模型调用，全局异常捕获"""
     if is_cooling():
         return None, "请求过于频繁，请稍后再试"
     try:
         stream = client.chat.completions.create(
             model=MODEL_ID,
-            messages=[{"role":"system","content":sys_prompt},{"role":"user","content":user_prompt}],
+            messages=[{"role": "system", "content": sys_prompt},
+                      {"role": "user", "content": user_prompt}],
             temperature=temperature,
             stream=True
         )
@@ -98,26 +148,30 @@ def stream_ai_call(sys_prompt:str, user_prompt:str, temperature=0.4):
     except Exception as e:
         return None, f"接口异常：{str(e)}"
 
-def detect_ask_answer(text:str) -> bool:
+
+def detect_ask_answer(text: str) -> bool:
     """简单关键词检测索要答案"""
-    kw = ["直接告诉我答案","给我答案","算出来","求结果","告诉我选什么","直接解这道题"]
+    kw = ["直接告诉我答案", "给我答案", "算出来", "求结果", "告诉我选什么", "直接解这道题"]
     return any(k in text for k in kw)
 
-def detect_full_note_request(text:str) -> bool:
+
+def detect_full_note_request(text: str) -> bool:
     """检测要求AI直接写完整笔记"""
-    kw = ["帮我写完整笔记","直接写笔记","生成完整笔记","全部写好"]
+    kw = ["帮我写完整笔记", "直接写笔记", "生成完整笔记", "全部写好"]
     return any(k in text for k in kw)
 
-# ===================== 题目引导模块【更新系统提示：平静简洁，少术语，术语附带通俗解释】 =====================
+
+# ===================== 题目引导模块 =====================
 def render_question_module():
     st.subheader("题目思路引导")
     qs = st.session_state["q_session"]
 
     qs["question"] = st.text_area("题目", value=qs["question"], height=120, disabled=False)
-    student_input = st.text_area("写下你的想法：想到了什么，有什么思路？", value=qs["student_answer"], height=140)
+    student_input = st.text_area("写下你的想法：想到了什么，有什么思路？",
+                                 value=qs["student_answer"], height=140)
     qs["student_answer"] = student_input
 
-    col1, col2, col3 = st.columns([1,1,1])
+    col1, col2, col3 = st.columns([1, 1, 1])
     with col1:
         btn_next = st.button("给我下一步提示")
     with col2:
@@ -163,8 +217,8 @@ def render_question_module():
         resp = client.chat.completions.create(
             model=MODEL_ID,
             messages=[
-                {"role":"system", "content": sys_prompt},
-                {"role":"user", "content": user_prompt}
+                {"role": "system", "content": sys_prompt},
+                {"role": "user", "content": user_prompt}
             ],
             temperature=0.3
         )
@@ -185,14 +239,16 @@ def render_question_module():
         st.write(last["ai"])
         st.info("你可以继续在上方输入框补充你的新思考，再次点击【给我下一层提示】继续提问")
 
+
 # ===================== 知识点梳理模块（三种模式） =====================
 def render_knowledge_module():
     ks = st.session_state.k_session
     st.subheader("知识点梳理")
     ks["input_text"] = st.text_input("输入知识点/专题/需要辨析的概念", value=ks["input_text"])
-    mode_sel = st.radio("工作模式", ["提纲生成","概念辨析","单元专题框架"], horizontal=True)
+    mode_sel = st.radio("工作模式", ["提纲生成", "概念辨析", "单元专题框架"], horizontal=True)
     ks["mode"] = mode_sel
-    btn_gen = st.button("生成知识框架素材", disabled=len(ks["input_text"].strip())<3 or is_cooling())
+    btn_gen = st.button("生成知识框架素材",
+                        disabled=len(ks["input_text"].strip()) < 3 or is_cooling())
 
     if btn_gen:
         if detect_full_note_request(ks["input_text"]):
@@ -201,9 +257,9 @@ def render_knowledge_module():
             set_cool(20)
             st.rerun()
         mode_instr = {
-            "提纲生成":"只输出结构化空白提纲要点，不要填充完整内容，留给学生填写，末尾附带思辨思考题。",
-            "概念辨析":"针对输入的多个概念做双向对比：定义、适用条件、易混淆点、反例；禁止单向长篇讲解，不输出完整成品笔记。",
-            "单元专题框架":"输出单元专题层级空白模块框架，只留标题空位，不填充细节内容，末尾附带思辨思考题。"
+            "提纲生成": "只输出结构化空白提纲要点，不要填充完整内容，留给学生填写，末尾附带思辨思考题。",
+            "概念辨析": "针对输入的多个概念做双向对比：定义、适用条件、易混淆点、反例；禁止单向长篇讲解，不输出完整成品笔记。",
+            "单元专题框架": "输出单元专题层级空白模块框架，只留标题空位，不填充细节内容，末尾附带思辨思考题。"
         }
         sys_p = f"""你是学习助手，面向{cfg['curriculum']} {cfg['grade']} {cfg['subject']}学生。
 硬性约束：禁止生成完整可直接抄写的成品笔记，只输出框架/提纲素材，学生自己填充内容。
@@ -216,8 +272,8 @@ def render_knowledge_module():
             st.error(err)
         else:
             ks["ai_result"] = res
-            add_event("knowledge_gen", {"mode":ks["mode"]})
-        st.rerun()
+            add_event("knowledge_gen", {"mode": ks["mode"]})
+            st.rerun()
 
     if ks["ai_result"]:
         st.divider()
@@ -228,12 +284,13 @@ def render_knowledge_module():
                 "note_id": note_id,
                 "title": f"知识点框架_{note_id}",
                 "content": f"【知识点框架素材】\n{ks['ai_result']}",
-                "source":"knowledge_import",
-                "version_list": [{"content":f"【知识点框架素材】\n{ks['ai_result']}"}]
+                "source": "knowledge_import",
+                "version_list": [{"content": f"【知识点框架素材】\n{ks['ai_result']}"}]
             }
             st.session_state.note_store.append(new_note)
-            add_event("k_import_note", {"note_id":note_id})
+            add_event("k_import_note", {"note_id": note_id})
             st.success(f"素材已新建笔记 ID={note_id}")
+
 
 # ===================== 在线笔记模块（简易版本快照、润色拦截） =====================
 def render_note_module():
@@ -242,21 +299,22 @@ def render_note_module():
     opt = ["新建笔记"] + [f'[{n["note_id"]}] {n["title"]}' for n in note_list]
     sel = st.selectbox("选择笔记", opt)
     current_note = None
+
     if sel == "新建笔记":
         nt = st.text_input("笔记标题")
         nc = st.text_area("笔记正文内容", height=260)
-        btn_save_new = st.button("保存新建笔记", disabled=len(nt.strip())<1)
+        btn_save_new = st.button("保存新建笔记", disabled=len(nt.strip()) < 1)
         if btn_save_new:
             nid = len(note_list)
             obj = {
-                "note_id":nid,
-                "title":nt,
-                "content":nc,
-                "source":"manual_create",
-                "version_list":[{"content":nc}]
+                "note_id": nid,
+                "title": nt,
+                "content": nc,
+                "source": "manual_create",
+                "version_list": [{"content": nc}]
             }
             note_list.append(obj)
-            add_event("note_new", {"note_id":nid})
+            add_event("note_new", {"note_id": nid})
             st.success(f"已保存，笔记ID {nid}")
     else:
         idx = int(sel.split("]")[0].strip("["))
@@ -264,25 +322,30 @@ def render_note_module():
             if item["note_id"] == idx:
                 current_note = item
                 break
+
         if current_note:
             current_note["title"] = st.text_input("笔记标题", value=current_note["title"])
-            current_note["content"] = st.text_area("笔记正文（编辑修改）", value=current_note["content"], height=300)
+            current_note["content"] = st.text_area("笔记正文（编辑修改）",
+                                                  value=current_note["content"], height=300)
             col_a, col_b, col_c = st.columns(3)
             with col_a:
                 if st.button("保存修改 & 创建版本快照"):
-                    current_note["version_list"].append({"content":current_note["content"]})
-                    add_event("note_save_edit", {"note_id":current_note["note_id"]})
+                    current_note["version_list"].append({"content": current_note["content"]})
+                    add_event("note_save_edit", {"note_id": current_note["note_id"]})
                     st.success("已保存，生成新版本快照")
             with col_b:
-                btn_polish = st.button("AI辅助润色（仅优化语句，不重写）", disabled=len(current_note["content"].strip())<10 or is_cooling())
+                btn_polish = st.button("AI辅助润色（仅优化语句，不重写）",
+                                       disabled=len(current_note["content"].strip()) < 10 or is_cooling())
             with col_c:
-                ver_idx = st.selectbox("恢复历史版本", options=list(range(len(current_note["version_list"]))))
+                ver_idx = st.selectbox("恢复历史版本",
+                                       options=list(range(len(current_note["version_list"]))))
                 if st.button("执行恢复"):
                     sel_ver = current_note["version_list"][ver_idx]
                     current_note["content"] = sel_ver["content"]
                     st.rerun()
+
             if btn_polish:
-                sys_p = """你是笔记润色助手。只优化语句通顺度、排版逻辑。严禁大面积重写、不能替换学生原有核心想法，不能替学生写新内容。语言平实简洁。润色结束输出1‑2个思辨思考题。"""
+                sys_p = """你是笔记润色助手。只优化语句通顺度、排版逻辑。严禁大面积重写、不能替换学生原有核心想法，不能替学生写新内容。语言平实简洁。润色结束输出1-2个思辨思考题。"""
                 usr_p = f"笔记原文：{current_note['content']}"
                 out, err = stream_ai_call(sys_p, usr_p)
                 if err:
@@ -290,35 +353,51 @@ def render_note_module():
                 else:
                     st.markdown("### 润色预览（需要手动确认保存才会写入笔记）")
                     st.markdown(out)
-                    add_event("note_polish", {"note_id":current_note["note_id"]})
+                    add_event("note_polish", {"note_id": current_note["note_id"]})
+
 
 # ===================== 侧边全局设置 =====================
 with st.sidebar:
     st.header("全局设置")
-    cfg["curriculum"] = st.selectbox("课程体系", ["国内课程","国际课程"])
-    cfg["grade"] = st.selectbox("年级", ["初一","初二","初三","高一","高二","高三"])
-    cfg["subject"] = st.selectbox("学科", ["数学","物理","化学","经济","语文","英语","道法","历史"])
-    cfg["intensity"] = st.selectbox("启发强度", ["少","标准","多"])
+
+    # —— 背景色选择（支持预设色板 + 自由取色）——
+    st.markdown("**网页背景颜色**")
+    preset_cols = st.columns(3)
+    for i, color in enumerate(BG_PRESETS):
+        with preset_cols[i % 3]:
+            if st.button(" ", key=f"bg_preset_{i}", help=color,
+                         use_container_width=True):
+                st.session_state.bg_color = color
+                st.rerun()
+    st.session_state.bg_color = st.color_picker(
+        "自定义背景色", st.session_state.bg_color, key="bg_picker"
+    )
+    st.caption("选浅色底更护眼；深色底会自动切换白色文字。")
+
+    st.divider()
+    cfg["curriculum"] = st.selectbox("课程体系", ["国内课程", "国际课程"])
+    cfg["grade"] = st.selectbox("年级", ["初一", "初二", "初三", "高一", "高二", "高三"])
+    cfg["subject"] = st.selectbox("学科", ["数学", "物理", "化学", "经济", "语文", "英语", "道法", "历史"])
+    cfg["intensity"] = st.selectbox("启发强度", ["少", "标准", "多"])
     cfg["思辨追问开关"] = st.checkbox("开启思辨追问", value=cfg["思辨追问开关"])
     st.divider()
     st.caption("⚠️ 刷新页面数据全部丢失")
 
+# 应用主题（必须在主体内容渲染前）
+apply_theme(st.session_state.bg_color)
+
+
 # ===================== 主页面布局 + 顶部常驻警示 =====================
 st.markdown("""
-<div style="background:#fff2cc; padding:10px; border-radius:6px; margin-bottom:15px;">
-<b>⚠️ AI生成可能有误，注意辨别；AI仅为启发，请务必独立思考，核对内容正误</b>
+<div style="background:#fff2cc; padding:10px; border-radius:6px; margin-bottom:15px; color:#5c4300 !important;">
+<b style="color:#5c4300 !important;">⚠️ AI生成可能有误，注意辨别；AI仅为启发，请务必独立思考，核对内容正误</b>
 </div>
 """, unsafe_allow_html=True)
 
-tab_q, tab_k, tab_n = st.tabs(["题目思路引导","知识点梳理","在线笔记"])
+tab_q, tab_k, tab_n = st.tabs(["题目思路引导", "知识点梳理", "在线笔记"])
 with tab_q:
     render_question_module()
 with tab_k:
     render_knowledge_module()
 with tab_n:
     render_note_module()
-
-
-
-
-
