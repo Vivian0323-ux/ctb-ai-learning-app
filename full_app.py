@@ -122,20 +122,18 @@ def apply_theme(bg: str):
     [data-testid="stTabs"] button[role="tab"] {{
         background-color: {bg} !important;
         color: {fg} !important;
-        border: 1px solid {border_color} !important;
     }}
     [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{
         background-color: {bg} !important;
         color: {fg} !important;
-        border: 1px solid {border_color} !important;
     }}
 
-    div[data-baseweb="tab-highlight"] {
-    background-color: {tab_indicator_color} !important;
-    height: 3px !important;
-    border-radius: 2px !important;
-    transition: none !important;
-}
+    div[data-baseweb="tab-highlight"] {{
+        background-color: {tab_indicator_color} !important;
+        height: 3px !important;
+        border-radius: 2px !important;
+        transition: none !important;
+    }}
 
     hr, [data-testid="stDivider"] {{ border-color: {border_color}; }}
     .stRadio > div, .stCheckbox > div {{
@@ -144,7 +142,6 @@ def apply_theme(bg: str):
         border-radius: 8px;
     }}
 
-    /* 新版顶部工具栏按钮，覆盖 fill + stroke */
     [data-testid="baseButton-header"] svg,
     [data-testid="stActionButtonIcon"] svg,
     header svg,
