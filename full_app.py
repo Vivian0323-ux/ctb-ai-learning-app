@@ -74,6 +74,11 @@ def apply_theme(bg: str):
     border_color = adjust_lightness(r, g, b, -12)
     sidebar_bg = adjust_lightness(r, g, b, -10)
 
+    if lum > 150:
+        tab_indicator_color = "#b00020"
+    else:
+        tab_indicator_color = adjust_lightness(r, g, b, -25)
+
     st.markdown(f"""
     <style>
     .stApp {{ background-color: {bg} !important; }}
@@ -123,6 +128,12 @@ def apply_theme(bg: str):
         background-color: {bg} !important;
         color: {fg} !important;
         border: 1px solid {border_color} !important;
+    }}
+
+    [data-testid="stTabs"] [data-baseweb="tab-highlight"] {{
+        background-color: {tab_indicator_color} !important;
+        height: 3px !important;
+        border-radius: 2px;
     }}
 
     hr, [data-testid="stDivider"] {{ border-color: {border_color}; }}
