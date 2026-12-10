@@ -441,24 +441,25 @@ def render_note_module():
 # ===================== 侧边栏 =====================
 with st.sidebar:
     st.markdown("### 全局设置", unsafe_allow_html=True)
-    preset_colors = {
-        "米黄": "#f8f6ef",
-        "淡蓝": "#f2f7fc",
-        "淡灰": "#f7f8fa",
-        "浅绿": "#edf7f2",
-        "浅紫": "#f3f0f9",
-        "深灰": "#333333"
-    }
-    cols = st.columns(3)
-    for i, (name, c) in enumerate(preset_colors.items()):
-        with cols[i % 3]:
-            st.markdown('<div class="color-swatch">', unsafe_allow_html=True)
-            if st.button(name, key=f"swatch_{name}"):
-                st.session_state.bg_color = c
-                st.rerun()
-            st.markdown('</div>', unsafe_allow_html=True)
-    st.session_state.bg_color = st.color_picker("自定义背景色", st.session_state.bg_color)
-    st.caption("页面、输入框、按钮会跟随背景自动适配")
+    with st.expander("背景颜色设置"):
+        preset_colors = {
+            "米黄": "#f8f6ef",
+            "淡蓝": "#f2f7fc",
+            "淡灰": "#f7f8fa",
+            "浅绿": "#edf7f2",
+            "浅紫": "#f3f0f9",
+            "深灰": "#333333"
+        }
+        cols = st.columns(3)
+        for i, (name, c) in enumerate(preset_colors.items()):
+            with cols[i % 3]:
+                st.markdown('<div class="color-swatch">', unsafe_allow_html=True)
+                if st.button(name, key=f"swatch_{name}"):
+                    st.session_state.bg_color = c
+                    st.rerun()
+                st.markdown('</div>', unsafe_allow_html=True)
+        st.session_state.bg_color = st.color_picker("自定义背景色", st.session_state.bg_color)
+        st.caption("页面、输入框、按钮会跟随背景自动适配")
     st.divider()
     cfg["curriculum"] = st.selectbox("课程体系", ["国内课程","国际课程"])
     cfg["grade"] = st.selectbox("年级", ["初一","初二","初三","高一","高二","高三"])
