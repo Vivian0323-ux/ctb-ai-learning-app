@@ -27,6 +27,8 @@ def global_init():
         }
     if "bg_color" not in st.session_state:
         st.session_state.bg_color = "#FFFFFF"
+    if "active_tab" not in st.session_state:
+        st.session_state.active_tab = "q"
     if "q_session" not in st.session_state:
         st.session_state.q_session = {
             "question": "",
@@ -65,7 +67,7 @@ def adjust_lightness(r, g, b, delta):
     g = max(0, min(255, g + delta))
     b = max(0, min(255, b + delta))
     return f"#{r:02X}{g:02X}{b:02X}"
-    
+
 def apply_theme(bg: str):
     r, g, b = hex_to_rgb(bg)
     lum = 0.299*r + 0.587*g + 0.114*b
@@ -74,7 +76,6 @@ def apply_theme(bg: str):
     border_color = adjust_lightness(r, g, b, -12)
     sidebar_bg = adjust_lightness(r, g, b, -10)
 
-    # 配色规则：白底黑底用红色；其他颜色加深
     if bg in ("#ffffff", "#fff", "#000000", "#000"):
         tab_indicator_color = "#b00020"
     else:
@@ -115,27 +116,27 @@ def apply_theme(bg: str):
         box-shadow: none !important;
     }}
 
-    [data-testid="stTabs"] {{
-        background-color: {bg} !important;
-        border-radius: 0;
-        padding: 0;
+    .custom-tab-wrap {{
+        display:flex;
+        position:relative;
+        margin-bottom:16px;
     }}
-    [data-testid="stTabs"] button[role="tab"] {{
-        background-color: transparent !important;
-        color: {fg} !important;
-        border: none !important;
+    .custom-tab {{
+        padding:10px 18px;
+        cursor:pointer;
+        font-size:16px;
     }}
-    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{
-        background-color: transparent !important;
-        color: {fg} !important;
-        border: none !important;
+    .custom-tab.active {{
+        color:{tab_indicator_color};
+        font-weight:600;
     }}
-
-    /* 强制覆盖原生下划线颜色 */
-    [data-baseweb="tab-highlight"] {{
-        background-color: {tab_indicator_color} !important;
-        height: 3px !important;
-        border-radius: 2px !important;
+    .custom-indicator {{
+        position:absolute;
+        bottom:0;
+        height:3px;
+        background:{tab_indicator_color};
+        border-radius:2px;
+        transition:left 0.2s ease, width 0.2s ease;
     }}
 
     hr, [data-testid="stDivider"] {{ border-color: {border_color}; }}
@@ -198,7 +199,7 @@ def detect_ask_answer(text:str) -> bool:
 
 def detect_full_note_request(text:str) -> bool:
     kw = ["帮我写完整笔记","直接写笔记","生成完整笔记","全部写好"]
-    return any(k in text for k in kw)
+    return any(k in text for k in text)
 
 # ===================== 题目引导模块 =====================
 def render_question_module():
@@ -422,10 +423,31 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-tab_q, tab_k, tab_n = st.tabs(["题目思路引导","知识点梳理","在线笔记"])
-with tab_q:
+# ========== 自定义标签切换（不再使用 st.tabs） ==========
+tab_map = {
+    "q": "题目思路引导",
+    "k": "知识点梳理",
+    "n": "在线笔记"
+}
+selected = st.session_state.active_tab
+
+col_q, col_k, col_n = st.columns([1,1,1])
+with col_q:
+    if st.button("题目思路引导", use_container_width=True, type="primary" if selected == "q" else "secondary"):
+        st.session_state.active_tab = "q"
+        st.rerun()
+with col_k:
+    if st.button("知识点梳理", use_container_width=True, type="primary" if selected == "k" else "secondary"):
+        st.session_state.active_tab = "k"
+        st.rerun()
+with col_n:
+    if st.button("在线笔记", use_container_width=True, type="primary" if selected == "n" else "secondary"):
+        st.session_state.active_tab = "n"
+        st.rerun()
+
+if selected == "q":
     render_question_module()
-with tab_k:
+elif selected == "k":
     render_knowledge_module()
-with tab_n:
+elif selected == "n":
     render_note_module()
