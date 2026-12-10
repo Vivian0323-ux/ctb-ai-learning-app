@@ -465,11 +465,7 @@ with st.sidebar:
 apply_theme(st.session_state.bg_color)
 
 # 柔和风险提示
-st.markdown("""
-<div class="warning-box">
-⚠️ AI生成内容可能存在错误，请自行辨别；AI仅作启发，请独立思考并核对正误。
-</div>
-""", unsafe_allow_html=True)
+st.caption("⚠️ AI生成内容可能存在错误，请自行辨别；AI仅作启发，请独立思考并核对正误。")
 
 # 标签头部行
 col_q, col_k, col_n = st.columns([1,1,1])
