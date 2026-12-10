@@ -74,7 +74,7 @@ def apply_theme(bg: str):
     border_color = adjust_lightness(r, g, b, -12)
     sidebar_bg = adjust_lightness(r, g, b, -10)
 
-    # 配色规则：白底黑底用红色；其他颜色加深降饱和
+    # 配色规则：白底黑底用红色；其他颜色加深
     if bg in ("#ffffff", "#fff", "#000000", "#000"):
         tab_indicator_color = "#b00020"
     else:
@@ -119,7 +119,6 @@ def apply_theme(bg: str):
         background-color: {bg} !important;
         border-radius: 0;
         padding: 0;
-        position: relative;
     }}
     [data-testid="stTabs"] button[role="tab"] {{
         background-color: transparent !important;
@@ -132,19 +131,11 @@ def apply_theme(bg: str):
         border: none !important;
     }}
 
-    /* 关掉原生高亮，根治错位撕裂 */
+    /* 强制覆盖原生下划线颜色 */
     [data-baseweb="tab-highlight"] {{
-        display: none !important;
-    }}
-    /* 自定义下划线容器 */
-    .custom-tab-indicator {{
-        position: absolute;
-        bottom: 0;
-        height: 3px;
-        background-color: {tab_indicator_color};
-        border-radius: 2px;
-        transition: left 0.2s ease, width 0.2s ease;
-        z-index: 10;
+        background-color: {tab_indicator_color} !important;
+        height: 3px !important;
+        border-radius: 2px !important;
     }}
 
     hr, [data-testid="stDivider"] {{ border-color: {border_color}; }}
@@ -156,40 +147,11 @@ def apply_theme(bg: str):
 
     [data-testid="baseButton-header"] svg,
     [data-testid="stActionButtonIcon"] svg,
-    header svg,
-    .stApp header svg {{
+    header svg {{
         fill: {icon_color} !important;
         stroke: {icon_color} !important;
-        color: {icon_color} !important;
     }}
     </style>
-    """, unsafe_allow_html=True)
-
-    # JS 实现跟随 tab 移动
-    st.markdown(f"""
-    <script>
-    function moveIndicator() {{
-        const tabsWrap = document.querySelector('[data-testid="stTabs"]');
-        if (!tabsWrap) return;
-        let indicator = document.querySelector('.custom-tab-indicator');
-        if (!indicator) {{
-            indicator = document.createElement('div');
-            indicator.className = 'custom-tab-indicator';
-            tabsWrap.appendChild(indicator);
-        }}
-        const activeTab = tabsWrap.querySelector('button[role="tab"][aria-selected="true"]');
-        if (!activeTab) return;
-        const rect = activeTab.getBoundingClientRect();
-        const wrapRect = tabsWrap.getBoundingClientRect();
-        indicator.style.left = (rect.left - wrapRect.left) + "px";
-        indicator.style.width = rect.width + "px";
-    }}
-    moveIndicator();
-    document.addEventListener('click', (e) => {{
-        if(e.target.closest('button[role="tab"]')) setTimeout(moveIndicator, 50);
-    }});
-    window.addEventListener('resize', moveIndicator);
-    </script>
     """, unsafe_allow_html=True)
 
 # ===================== 工具函数 =====================
