@@ -66,8 +66,7 @@ def adjust_lightness(r, g, b, delta):
     b = max(0, min(255, b + delta))
     return f"#{r:02X}{g:02X}{b:02X}"
 
-
-  def apply_theme(bg: str):
+def apply_theme(bg: str):
     r, g, b = hex_to_rgb(bg)
     lum = 0.299*r + 0.587*g + 0.114*b
     fg = "#111111" if lum > 150 else "#f7f7f7"
@@ -131,9 +130,10 @@ def adjust_lightness(r, g, b, delta):
         border: none !important;
     }}
 
-    /* 新版 tab 下划线，优先匹配 */
+    /* tab 下划线 */
     [role="tablist"] + div,
-    div[class*="tab-highlight"] {{
+    div[class*="tab-highlight"],
+    div[data-baseweb="tab-highlight"] {{
         background-color: {tab_indicator_color} !important;
         height: 3px !important;
         border-radius: 2px !important;
