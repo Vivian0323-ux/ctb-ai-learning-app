@@ -61,7 +61,6 @@ def hex_to_rgb(h):
     return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
 
 def adjust_lightness(r, g, b, delta):
-    # 简单调亮/调暗
     r = max(0, min(255, r + delta))
     g = max(0, min(255, g + delta))
     b = max(0, min(255, b + delta))
@@ -70,17 +69,9 @@ def adjust_lightness(r, g, b, delta):
 def apply_theme(bg: str):
     r, g, b = hex_to_rgb(bg)
     lum = 0.299*r + 0.587*g + 0.114*b
-    # 文字：亮底色深色字，暗底色浅色字
     fg = "#111111" if lum > 150 else "#f7f7f7"
-    # 输入框：比背景稍微亮一点
-    input_bg = adjust_lightness(r, g, b, 12)
-    # 边框：比背景暗一点
-    border_color = adjust_lightness(r, g, b, -35)
-    # 按钮：比背景暗一点
-    btn_bg = adjust_lightness(r, g, b, -25)
-    btn_text = "#111111" if lum > 180 else "#ffffff"
-    # 侧边栏：比背景暗
-    sidebar_bg = adjust_lightness(r, g, b, -22)
+    border_color = adjust_lightness(r, g, b, -12)
+    sidebar_bg = adjust_lightness(r, g, b, -10)
 
     st.markdown(f"""
     <style>
@@ -92,45 +83,50 @@ def apply_theme(bg: str):
     .stApp p, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
     .stApp label, .stApp span {{ color: {fg}; }}
 
-    /* 输入框、文本域、下拉整体跟随配色，消除白色 */
     textarea, input, select,
     [data-testid="stTextArea"] textarea,
     [data-testid="stTextInput"] input,
     [data-testid="stSelectbox"] select {{
-        background-color: {input_bg} !important;
+        background-color: {bg} !important;
         color: {fg} !important;
         border: 1px solid {border_color} !important;
         border-radius: 8px;
+        box-shadow: none !important;
     }}
     [data-testid="stTextArea"] > div,
     [data-testid="stTextInput"] > div,
     [data-testid="stSelectbox"] > div {{
-        background-color: {input_bg} !important;
+        background-color: {bg} !important;
+        box-shadow: none !important;
     }}
 
-    /* 按钮 */
     button[kind="secondary"], button {{
-        background-color: {btn_bg} !important;
-        color: {btn_text} !important;
+        background-color: {bg} !important;
+        color: {fg} !important;
         border: 1px solid {border_color} !important;
         border-radius: 8px;
+        box-shadow: none !important;
     }}
 
-    /* tab标签 */
-    [data-testid="stTabs"] {{ background-color: {input_bg}; border-radius:10px; padding:4px; }}
+    [data-testid="stTabs"] {{
+        background-color: {bg} !important;
+        border-radius: 0;
+        padding: 0;
+    }}
     [data-testid="stTabs"] button[role="tab"] {{
-        background-color: {input_bg} !important;
+        background-color: {bg} !important;
         color: {fg} !important;
         border: 1px solid {border_color} !important;
     }}
     [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{
-        background-color: {btn_bg} !important;
-        color: {btn_text} !important;
+        background-color: {bg} !important;
+        color: {fg} !important;
+        border: 1px solid {border_color} !important;
     }}
 
     hr, [data-testid="stDivider"] {{ border-color: {border_color}; }}
     .stRadio > div, .stCheckbox > div {{
-        background-color: {input_bg};
+        background-color: {bg} !important;
         padding: 6px 10px;
         border-radius: 8px;
     }}
