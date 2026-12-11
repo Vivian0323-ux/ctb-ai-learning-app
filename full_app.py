@@ -440,8 +440,8 @@ def render_note_module():
 
 # ===================== 侧边栏 =====================
 with st.sidebar:
-    st.markdown("### 全局设置", unsafe_allow_html=True)
     with st.expander("背景颜色设置"):
+        st.markdown('<span class="muted-text">背景颜色</span>', unsafe_allow_html=True)
         preset_colors = {
             "米黄": "#f8f6ef",
             "淡蓝": "#f2f7fc",
@@ -453,20 +453,17 @@ with st.sidebar:
         cols = st.columns(3)
         for i, (name, c) in enumerate(preset_colors.items()):
             with cols[i % 3]:
-                st.markdown('<div class="color-swatch">', unsafe_allow_html=True)
-                if st.button(name, key=f"swatch_{name}"):
+                if st.button(name, key=f"swatch_{name}", use_container_width=True):
                     st.session_state.bg_color = c
                     st.rerun()
-                st.markdown('</div>', unsafe_allow_html=True)
-        st.session_state.bg_color = st.color_picker("自定义背景色", st.session_state.bg_color)
+        st.session_state.bg_color = st.color_picker("自定义背景色", st.session_state.bg_color, label_visibility="collapsed")
         st.caption("页面、输入框、按钮会跟随背景自动适配")
-    st.divider()
+
     cfg["curriculum"] = st.selectbox("课程体系", ["国内课程","国际课程"])
     cfg["grade"] = st.selectbox("年级", ["初一","初二","初三","高一","高二","高三"])
     cfg["subject"] = st.selectbox("学科", ["数学","物理","化学","经济","语文","英语","道法","历史"])
     cfg["intensity"] = st.selectbox("启发强度", ["少","标准","多"])
     cfg["思辨追问开关"] = st.checkbox("开启思辨追问", value=cfg["思辨追问开关"])
-    st.divider()
     st.caption("⚠️ 刷新页面数据全部丢失")
 
 apply_theme(st.session_state.bg_color)
