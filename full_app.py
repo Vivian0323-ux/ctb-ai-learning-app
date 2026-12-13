@@ -26,7 +26,7 @@ def global_init():
             "思辨追问开关": True
         }
     if "bg_color" not in st.session_state:
-        st.session_state.bg_color = "#f8f6ef"
+        st.session_state.bg_color = "#f7f8fa"
     if "active_tab" not in st.session_state:
         st.session_state.active_tab = "q"
     if "q_session" not in st.session_state:
@@ -236,12 +236,10 @@ def detect_full_note_request(text:str) -> bool:
 # ===================== 题目引导模块 =====================
 def render_question_module():
     with st.container():
-        st.markdown('<div class="card-wrap">', unsafe_allow_html=True)
         st.subheader("题目思路引导")
         qs = st.session_state["q_session"]
         st.markdown('<span class="muted-text">题目</span>', unsafe_allow_html=True)
 
-        # 文件上传，缩进和上下文对齐
         uploaded_file = st.file_uploader("导入题目文本文件", type=["txt","md"])
         if uploaded_file is not None:
             file_content = uploaded_file.read().decode("utf-8")
@@ -318,7 +316,6 @@ def render_question_module():
             last = qs["history"][-1]
             st.write(last["ai"])
             st.info("你可以继续在上方输入框补充你的新思考，再次点击【给我下一层提示】继续提问")
-        st.markdown('</div>', unsafe_allow_html=True)
 
 # ===================== 知识点梳理模块 =====================
 def render_knowledge_module():
@@ -440,24 +437,26 @@ def render_note_module():
 
 # ===================== 侧边栏 =====================
 with st.sidebar:
-    with st.expander("背景颜色设置"):
-        st.markdown('<span class="muted-text">背景颜色</span>', unsafe_allow_html=True)
-        preset_colors = {
-            "米黄": "#f8f6ef",
-            "淡蓝": "#f2f7fc",
-            "淡灰": "#f7f8fa",
-            "浅绿": "#edf7f2",
-            "浅紫": "#f3f0f9",
-            "深灰": "#333333"
-        }
-        cols = st.columns(3)
-        for i, (name, c) in enumerate(preset_colors.items()):
-            with cols[i % 3]:
-                if st.button(name, key=f"swatch_{name}", use_container_width=True):
-                    st.session_state.bg_color = c
-                    st.rerun()
-        st.session_state.bg_color = st.color_picker("自定义背景色", st.session_state.bg_color, label_visibility="collapsed")
-        st.caption("页面、输入框、按钮会跟随背景自动适配")
+    st.markdown('<span class="muted-text">背景颜色</span>', unsafe_allow_html=True)
+    preset_colors = {
+        "浅灰": "#f7f8fa",
+        "米黄": "#f8f6ef",
+        "淡蓝": "#f2f7fc",
+        "浅绿": "#edf7f2",
+        "浅紫": "#f3f0f9",
+        "深灰": "#333333"
+    }
+    selected_color_name = None
+    for name, c in preset_colors.items():
+        if c == st.session_state.bg_color:
+            selected_color_name = name
+    color_opt_list = list(preset_colors.keys())
+    color_opt_list.append("自定义")
+    color_sel = st.selectbox("背景颜色", color_opt_list, index=color_opt_list.index(selected_color_name if selected_color_name else "自定义"))
+    if color_sel != "自定义":
+        st.session_state.bg_color = preset_colors[color_sel]
+    else:
+        st.session_state.bg_color = st.color_picker("自定义背景色", st.session_state.bg_color)
 
     cfg["curriculum"] = st.selectbox("课程体系", ["国内课程","国际课程"])
     cfg["grade"] = st.selectbox("年级", ["初一","初二","初三","高一","高二","高三"])
