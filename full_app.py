@@ -437,7 +437,6 @@ def render_note_module():
 
 # ===================== 侧边栏 =====================
 with st.sidebar:
-    st.markdown('<span class="muted-text">背景颜色</span>', unsafe_allow_html=True)
     preset_colors = {
         "浅灰": "#f7f8fa",
         "米黄": "#f8f6ef",
