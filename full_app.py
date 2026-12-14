@@ -1,6 +1,8 @@
 import streamlit as st
 from openai import OpenAI
 import time
+from PIL import Image
+import numpy as np
 
 # ========== 火山方舟配置（云端部署专用，从st.secrets读取） ==========
 ARK_API_KEY = st.secrets["ARK_API_KEY"]
@@ -25,8 +27,12 @@ def global_init():
             "cool_until": 0,
             "思辨追问开关": True
         }
+    if "bg_mode" not in st.session_state:
+        st.session_state.bg_mode = "纯色"
     if "bg_color" not in st.session_state:
         st.session_state.bg_color = "#f7f8fa"
+    if "bg_image" not in st.session_state:
+        st.session_state.bg_image = None
     if "active_tab" not in st.session_state:
         st.session_state.active_tab = "q"
     if "q_session" not in st.session_state:
@@ -62,6 +68,12 @@ def hex_to_rgb(h):
     h = h.lstrip("#")
     return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
 
+def rgb_to_hex(r, g, b):
+    r = max(0, min(255, r))
+    g = max(0, min(255, g))
+    b = max(0, min(255, b))
+    return f"#{r:02X}{g:02X}{b:02X}"
+
 def adjust_lightness(r, g, b, delta):
     r = max(0, min(255, r + delta))
     g = max(0, min(255, g + delta))
@@ -72,19 +84,36 @@ def is_light(r, g, b):
     lum = 0.299 * r + 0.587 * g + 0.114 * b
     return lum > 150
 
-def apply_theme(bg: str):
-    r, g, b = hex_to_rgb(bg)
-    light_mode = is_light(r, g, b)
+def get_image_avg_color(pil_img):
+    img = pil_img.resize((100,100))
+    arr = np.array(img)
+    r = int(np.mean(arr[:,:,0]))
+    g = int(np.mean(arr[:,:,1]))
+    b = int(np.mean(arr[:,:,2]))
+    return r,g,b
 
+def apply_theme(bg_r, bg_g, bg_b, img_b64=None):
+    light_mode = is_light(bg_r, bg_g, bg_b)
+    bg_hex = rgb_to_hex(bg_r, bg_g, bg_b)
     fg_main = "#222831" if light_mode else "#f2f2f2"
     fg_muted = "#6c757d"
     icon_color = "#ffffff" if not light_mode else "#222831"
-    border_color = adjust_lightness(r, g, b, -18)
-    sidebar_bg = adjust_lightness(r, g, b, 6) if light_mode else adjust_lightness(r, g, b, -6)
-    card_bg = adjust_lightness(r, g, b, 8) if light_mode else adjust_lightness(r, g, b, -4)
-    primary_btn = adjust_lightness(r, g, b, -35)
+    border_color = adjust_lightness(bg_r, bg_g, bg_b, -18)
+    sidebar_bg = adjust_lightness(bg_r, bg_g, bg_b, 6) if light_mode else adjust_lightness(bg_r, bg_g, bg_b, -6)
+    card_bg = adjust_lightness(bg_r, bg_g, bg_b, 8) if light_mode else adjust_lightness(bg_r, bg_g, bg_b, -4)
+    primary_btn = adjust_lightness(bg_r, bg_g, bg_b, -35)
     warning_bg = "#fff7e6"
     warning_text = "#d46b08"
+
+    bg_css = f"background-color: {bg_hex} !important;"
+    if img_b64:
+        bg_css = f"""
+        background-image: url("data:image/png;base64,{img_b64}");
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
+        background-attachment: fixed;
+        """
 
     st.markdown(f"""
     <style>
@@ -92,7 +121,7 @@ def apply_theme(bg: str):
         box-sizing: border-box;
     }}
     .stApp {{
-        background-color: {bg} !important;
+        {bg_css}
     }}
     [data-testid="stSidebar"], [data-testid="stSidebarContent"] {{
         background-color: {sidebar_bg} !important;
@@ -160,7 +189,7 @@ def apply_theme(bg: str):
         border: 1px solid {border_color} !important;
     }}
     button[kind="secondary"]:hover {{
-        background-color: {adjust_lightness(r,g,b,-8)} !important;
+        background-color: {adjust_lightness(bg_r,bg_g,bg_b,-8)} !important;
     }}
 
     hr, [data-testid="stDivider"] {{
@@ -436,6 +465,8 @@ def render_note_module():
 
 # ===================== 侧边栏 =====================
 with st.sidebar:
+    st.subheader("背景")
+    bg_type = st.selectbox("背景类型", ["纯色","自定义图片"], index=["纯色","自定义图片"].index(st.session_state.bg_mode))
     preset_colors = {
         "浅灰": "#f7f8fa",
         "米黄": "#f8f6ef",
@@ -444,26 +475,54 @@ with st.sidebar:
         "浅紫": "#f3f0f9",
         "深灰": "#333333"
     }
-    selected_color_name = None
-    for name, c in preset_colors.items():
-        if c == st.session_state.bg_color:
-            selected_color_name = name
-    color_opt_list = list(preset_colors.keys())
-    color_opt_list.append("自定义")
-    color_sel = st.selectbox("背景颜色", color_opt_list, index=color_opt_list.index(selected_color_name if selected_color_name else "自定义"))
-    if color_sel != "自定义":
-        st.session_state.bg_color = preset_colors[color_sel]
+    avg_r, avg_g, avg_b = hex_to_rgb(st.session_state.bg_color)
+    img_b64 = None
+
+    if bg_type == "纯色":
+        st.session_state.bg_mode = "纯色"
+        selected_color_name = None
+        for name, c in preset_colors.items():
+            if c == st.session_state.bg_color:
+                selected_color_name = name
+        color_opt_list = list(preset_colors.keys())
+        color_opt_list.append("自定义取色")
+        color_sel = st.selectbox("选择纯色", color_opt_list, index=color_opt_list.index(selected_color_name if selected_color_name else "自定义取色"))
+        if color_sel != "自定义取色":
+            st.session_state.bg_color = preset_colors[color_sel]
+        else:
+            st.session_state.bg_color = st.color_picker("自定义取色", st.session_state.bg_color)
+        avg_r, avg_g, avg_b = hex_to_rgb(st.session_state.bg_color)
+
     else:
-        st.session_state.bg_color = st.color_picker("自定义背景色", st.session_state.bg_color)
+        st.session_state.bg_mode = "自定义图片"
+        img_file = st.file_uploader("上传背景图片", type=["png","jpg","jpeg"])
+        if img_file is not None:
+            img = Image.open(img_file).convert("RGB")
+            st.session_state.bg_image = img
+            avg_r, avg_g, avg_b = get_image_avg_color(img)
+            import base64
+            from io import BytesIO
+            buf = BytesIO()
+            img.save(buf, format="PNG")
+            img_b64 = base64.b64encode(buf.getvalue()).decode()
+        elif st.session_state.bg_image is not None:
+            img = st.session_state.bg_image
+            avg_r, avg_g, avg_b = get_image_avg_color(img)
+            import base64
+            from io import BytesIO
+            buf = BytesIO()
+            img.save(buf, format="PNG")
+            img_b64 = base64.b64encode(buf.getvalue()).decode()
+        st.caption("按钮、卡片色调自动提取图片平均色")
 
     cfg["curriculum"] = st.selectbox("课程体系", ["国内课程","国际课程"])
     cfg["grade"] = st.selectbox("年级", ["初一","初二","初三","高一","高二","高三"])
     cfg["subject"] = st.selectbox("学科", ["数学","物理","化学","经济","语文","英语","道法","历史"])
     cfg["intensity"] = st.selectbox("启发强度", ["少","标准","多"])
     cfg["思辨追问开关"] = st.checkbox("开启思辨追问", value=cfg["思辨追问开关"])
-    st.caption("⚠️ 刷新页面数据全部丢失")
+    st.caption("⚠️ 刷新页面数据全部丢失，背景图片会话临时存储")
 
-apply_theme(st.session_state.bg_color)
+apply_theme(avg_r, avg_g, avg_b, img_b64)
 
 # 柔和风险提示
 st.caption("⚠️ AI生成内容可能存在错误，请自行辨别；AI仅作启发，请独立思考并核对正误。")
