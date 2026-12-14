@@ -238,7 +238,6 @@ def render_question_module():
     with st.container():
         st.subheader("题目思路引导")
         qs = st.session_state["q_session"]
-        st.markdown('<span class="muted-text">题目</span>', unsafe_allow_html=True)
 
         uploaded_file = st.file_uploader("导入题目文本文件", type=["txt","md"])
         if uploaded_file is not None:
