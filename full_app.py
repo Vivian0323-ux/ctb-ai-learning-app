@@ -1,8 +1,12 @@
 import streamlit as st
 from openai import OpenAI
 import time
+import io
+import re
 from PIL import Image
 import numpy as np
+from docx import Document
+from openpyxl import Workbook
 
 # ========== 火山方舟配置（云端部署专用，从st.secrets读取） ==========
 ARK_API_KEY = st.secrets["ARK_API_KEY"]
@@ -85,12 +89,9 @@ def is_light(r, g, b):
     return lum > 150
 
 def get_image_avg_color(pil_img):
-    img = pil_img.resize((100,100))
+    img = pil_img.resize((100, 100))
     arr = np.array(img)
-    r = int(np.mean(arr[:,:,0]))
-    g = int(np.mean(arr[:,:,1]))
-    b = int(np.mean(arr[:,:,2]))
-    return r,g,b
+    return int(np.mean(arr[:, :, 0]),), int(np.mean(arr[:, :, 1])), int(np.mean(arr[:, :, 2]))
 
 def apply_theme(bg_r, bg_g, bg_b, img_b64=None):
     light_mode = is_light(bg_r, bg_g, bg_b)
@@ -262,6 +263,47 @@ def detect_full_note_request(text:str) -> bool:
     kw = ["帮我写完整笔记","直接写笔记","生成完整笔记","全部写好"]
     return any(k in text for k in kw)
 
+# ===================== 导出工具 =====================
+def strip_md(t: str) -> str:
+    if not t:
+        return ""
+    t = re.sub(r"^#+\s*", "", t, flags=re.M)
+    t = t.replace("**", "").replace("__", "").replace("`", "")
+    t = re.sub(r"^\s*[-*]\s+", "• ", t, flags=re.M)
+    return t.strip()
+
+def export_docx(title: str, sections: list) -> bytes:
+    doc = Document()
+    doc.add_heading(title, level=1)
+    for sec in sections:
+        h = sec.get("heading")
+        c = strip_md(sec.get("content", ""))
+        if h:
+            doc.add_heading(h, level=2)
+        if c:
+            for line in c.split("\n"):
+                doc.add_paragraph(line)
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+def export_xlsx(headers: list, rows: list, sheet_name="记录") -> bytes:
+    wb = Workbook()
+    ws = wb.active
+    ws.title = sheet_name
+    ws.append(headers)
+    for r in rows:
+        ws.append([strip_md(str(x)) if isinstance(x, str) else x for x in r])
+    for i, col in enumerate(ws.columns):
+        width = max((len(str(c.value)) if c.value else 0) for c in col)
+        ws.column_dimensions[col[0].column_letter].width = min(max(width + 2, 12), 80)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
 # ===================== 题目引导模块 =====================
 def render_question_module():
     with st.container():
@@ -345,6 +387,37 @@ def render_question_module():
             st.write(last["ai"])
             st.info("你可以继续在上方输入框补充你的新思考，再次点击【给我下一层提示】继续提问")
 
+        # ---------- 导出 ----------
+        if qs["question"].strip() or len(qs["history"]) > 0:
+            sections = [{"heading":"题目", "content": qs["question"]}]
+            for i, item in enumerate(qs["history"], start=1):
+                sections.append({"heading": f"第{i}轮 · 学生想法", "content": item["student"]})
+                sections.append({"heading": f"第{i}轮 · AI启发引导", "content": item["ai"]})
+            rows = [[i, item["student"], item["ai"]] for i, item in enumerate(qs["history"], start=1)]
+            if not rows:
+                rows = [[0, qs["question"], ""]]
+
+            st.write("")
+            ec1, ec2 = st.columns(2)
+            with ec1:
+                st.download_button(
+                    "导出对话为 Word",
+                    export_docx("题目思路引导 · 完整对话记录", sections),
+                    file_name="题目思路引导_对话记录.docx",
+                    mime=DOCX_MIME,
+                    use_container_width=True,
+                    key="q_docx"
+                )
+            with ec2:
+                st.download_button(
+                    "导出对话为 Excel",
+                    export_xlsx(["轮次", "学生想法", "AI启发引导"], rows, "题目引导"),
+                    file_name="题目思路引导_对话记录.xlsx",
+                    mime=XLSX_MIME,
+                    use_container_width=True,
+                    key="q_xlsx"
+                )
+
 # ===================== 知识点梳理模块 =====================
 def render_knowledge_module():
     with st.container():
@@ -386,17 +459,49 @@ def render_knowledge_module():
         if ks["ai_result"]:
             st.divider()
             st.markdown(ks["ai_result"])
-            if st.button("把本框架素材导入笔记"):
-                note_id = len(st.session_state.note_store)
-                new_note = {
-                    "note_id": note_id,
-                    "title": f"知识点框架_{note_id}",
-                    "content": f"【知识点框架素材】\n{ks['ai_result']}",
-                    "source":"knowledge_import",
-                    "version_list": [{"content":f"【知识点框架素材】\n{ks['ai_result']}"}]
-                }
-                st.session_state.note_store.append(new_note)
-                st.success(f"素材已新建笔记 ID={note_id}")
+
+            col_imp, col_w, col_x = st.columns(3)
+            with col_imp:
+                if st.button("把本框架素材导入笔记", use_container_width=True):
+                    note_id = len(st.session_state.note_store)
+                    new_note = {
+                        "note_id": note_id,
+                        "title": f"知识点框架_{note_id}",
+                        "content": f"【知识点框架素材】\n{ks['ai_result']}",
+                        "source":"knowledge_import",
+                        "version_list": [{"content":f"【知识点框架素材】\n{ks['ai_result']}"}]
+                    }
+                    st.session_state.note_store.append(new_note)
+                    st.success(f"素材已新建笔记 ID={note_id}")
+            with col_w:
+                st.download_button(
+                    "导出为 Word",
+                    export_docx(
+                        "知识点梳理记录",
+                        [
+                            {"heading":"知识点/专题输入", "content": ks["input_text"]},
+                            {"heading":"工作模式", "content": ks["mode"]},
+                            {"heading":"AI 生成框架素材", "content": ks["ai_result"]}
+                        ]
+                    ),
+                    file_name="知识点梳理.docx",
+                    mime=DOCX_MIME,
+                    use_container_width=True,
+                    key="k_docx"
+                )
+            with col_x:
+                st.download_button(
+                    "导出为 Excel",
+                    export_xlsx(
+                        ["知识点输入", "工作模式", "AI生成框架素材"],
+                        [[ks["input_text"], ks["mode"], ks["ai_result"]]],
+                        "知识点梳理"
+                    ),
+                    file_name="知识点梳理.xlsx",
+                    mime=XLSX_MIME,
+                    use_container_width=True,
+                    key="k_xlsx"
+                )
         st.markdown('</div>', unsafe_allow_html=True)
 
 # ===================== 在线笔记模块 =====================
@@ -461,12 +566,45 @@ def render_note_module():
                         st.markdown("### 润色预览（需要手动确认保存才会写入笔记）")
                         st.markdown(out)
                         add_event("note_polish", {"note_id":current_note["note_id"]})
+
+        # ---------- 导出全部笔记 ----------
+        if note_list:
+            st.divider()
+            st.markdown('<span class="muted-text">导出全部笔记（含各版本快照）</span>', unsafe_allow_html=True)
+            sections = []
+            for n in note_list:
+                sections.append({"heading": f"笔记 {n['note_id']} · {n['title']}", "content": n["content"]})
+                for vi, v in enumerate(n["version_list"], start=1):
+                    sections.append({"heading": f"笔记 {n['note_id']} · 版本 {vi}", "content": v["content"]})
+            rows = []
+            for n in note_list:
+                for vi, v in enumerate(n["version_list"], start=1):
+                    rows.append([n["note_id"], n["title"], vi, v["content"]])
+
+            ec1, ec2 = st.columns(2)
+            with ec1:
+                st.download_button(
+                    "导出全部笔记为 Word",
+                    export_docx("在线笔记 · 全部记录", sections),
+                    file_name="在线笔记_全部.docx",
+                    mime=DOCX_MIME,
+                    use_container_width=True,
+                    key="n_docx"
+                )
+            with ec2:
+                st.download_button(
+                    "导出全部笔记为 Excel",
+                    export_xlsx(["笔记ID", "标题", "版本号", "内容"], rows, "笔记记录"),
+                    file_name="在线笔记_全部.xlsx",
+                    mime=XLSX_MIME,
+                    use_container_width=True,
+                    key="n_xlsx"
+                )
         st.markdown('</div>', unsafe_allow_html=True)
 
 # ===================== 侧边栏 =====================
 with st.sidebar:
-    st.subheader("背景")
-    bg_type = st.selectbox("背景类型", ["纯色","自定义图片"], index=["纯色","自定义图片"].index(st.session_state.bg_mode))
+    bg_type = st.selectbox("背景", ["纯色","自定义图片"], index=["纯色","自定义图片"].index(st.session_state.bg_mode))
     preset_colors = {
         "浅灰": "#f7f8fa",
         "米黄": "#f8f6ef",
@@ -492,7 +630,6 @@ with st.sidebar:
         else:
             st.session_state.bg_color = st.color_picker("自定义取色", st.session_state.bg_color)
         avg_r, avg_g, avg_b = hex_to_rgb(st.session_state.bg_color)
-
     else:
         st.session_state.bg_mode = "自定义图片"
         img_file = st.file_uploader("上传背景图片", type=["png","jpg","jpeg"])
